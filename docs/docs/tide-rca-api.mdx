@@ -1,0 +1,63 @@
+---
+title: "Tide-RCA API reference"
+description: "Request fields, ranking scores, evidence citations, limits and errors for POST /v1/rca."
+---
+
+`POST https://agent-evalserver-production.up.railway.app/v1/rca`
+
+Use this endpoint to rank two to five candidate causes against the incident evidence in one JSON request. For a runnable example, see the [Tide-RCA quickstart](/docs/tide-rca).
+
+## Request
+
+| Header | Value |
+| --- | --- |
+| `Authorization` | `Bearer <workspace Tide-1 key>`. The key identifies the workspace. |
+| `Content-Type` | `application/json`. Send an uncompressed JSON body. |
+| `X-Tide-RCA-Version` | Send `1` for the supplied-cause ranking documented here. |
+
+Send only the fields below. Omit query parameters, workspace IDs and bank IDs. Include at least one entry across `logs`, `metrics` and `traces`. Each evidence array accepts up to 256 entries. Text fields must contain a non-whitespace character.
+
+| Body field | Type | Requirements |
+| --- | --- | --- |
+| `incident` | string | Required. Describe what happened in up to 4,000 characters. |
+| `causes` | string[] | Required. Supply 2–5 causes, up to 2,000 characters each. Input order sets the hypothesis IDs. |
+| `logs` | string[] | Up to 16,384 characters per entry. A multiline message counts as one entry. |
+| `metrics` | object[] | Each entry requires `name` (up to 256 characters) and a finite numeric `value`. Optional strings: `unit` and `at` (up to 64 characters each). |
+| `traces` | object[] | Each entry requires `trace_id` (up to 128 characters) and `span` (up to 512). Optional: `status` (string, up to 64 characters) and `duration_ms` (nonnegative finite number). |
+
+The JSON body and the assembled model request each have a 256 KiB limit. A body below 256 KiB can still receive `413` after the evidence is formatted for the model.
+
+## Successful response
+
+HTTP `200` returns a JSON object.
+
+| Field | How to read it |
+| --- | --- |
+| `selected_hypothesis` | The selected cause's ID, from `hypothesis_1` through `hypothesis_5`, numbered from 1 in input order. |
+| `selected_cause` | The original text of the selected cause. |
+| `score_kind` | `model_estimated_relative`. Scores compare only the candidates in this request. |
+| `ranking` | One item per supplied cause, ordered by descending `relative_confidence`. Ties are possible. The selected cause appears first. |
+| `limitations` | Evidence gaps or uncertainties that affect the overall comparison. |
+| `documents` | Names of the nonempty evidence arrays in order: `logs.jsonl`, `metrics.jsonl`, `traces.jsonl`. |
+
+Each ranked item contains `hypothesis_key`, `cause`, `relative_confidence` (0–1), `summary`, `explanation` and candidate-specific `limitations`. The model selects a candidate even when all available evidence is weak. Read the limitations alongside the scores.
+
+Each explanation contains `text` and a `references` array. For each reference, look up `documents[doc_index]` using its **zero-based** index. Within that document, `line_start` and `line_end` are **one-based and inclusive**, with one line per original array entry. For example, if the request contains only metrics, `doc_index: 0` and `line_start: 2` point to the second metric. A statement about missing evidence can have an empty `references` array.
+
+## Data handling
+
+The ranking uses the incident, candidates and evidence in this call. The API sends them to the model for analysis. Remove credentials and redact sensitive values before sending telemetry. The call neither reads Tide-1 memory or policies nor creates a saved investigation in the web app. Keep the response and the order of your submitted entries if you need to resolve citations later.
+
+## Rate limits and errors
+
+Each server process accepts three requests per minute per workspace, with up to two running at once. It also limits concurrent analyses to eight across workspaces and accepts up to 120 requests per minute per IP address. A retry starts a fresh analysis and can return different scores.
+
+| HTTP status | What to do |
+| --- | --- |
+| `400` | Check JSON syntax, fields, array sizes and evidence. Remove extra fields and workspace or bank selectors. |
+| `401` | Supply an active workspace key in the Bearer header. Check whether the key expired or was replaced. |
+| `403` / `404` | Check the key's scope and workspace. Use the selected workspace's shared Tide key. |
+| `413` | Shorten the incident evidence. Keep entries that distinguish the candidate causes. |
+| `415` | Send uncompressed JSON with `Content-Type: application/json`. |
+| `429` | Wait the number of seconds in `Retry-After` before starting another call. |
+| `502` / `503` / `504` | The model returned an unusable result, a service was unavailable, or the call timed out. Retry later if you still need a new analysis. |

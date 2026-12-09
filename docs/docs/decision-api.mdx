@@ -12,17 +12,17 @@ Policies guide the model's comparison. [Rules and the Policy API](/docs/policy-a
 ## Get your API key
 
 1. Sign in at [app.rippletide.com](https://app.rippletide.com/decision-api) and open **Tide-1** in the sidebar.
-2. Select **Copy API key**.
+2. Open [Settings → API keys](https://app.rippletide.com/settings#api-keys). Under **Tide-1 and Tide-RCA**, select **Copy API key**.
 
 When you sign up, Rippletide creates a workspace and makes you its Admin. Your first visit to Tide-1 creates the key, so you can copy it right away.
 
-In a shared workspace, only Admins see **Copy API key**. If you are an Editor or Viewer, ask a workspace Admin to copy the key and share it with you through your secret manager. If the page asks you to contact an administrator, no Admin has opened Tide-1 in this workspace yet. An Admin's first visit creates the key.
+In a shared workspace, only Admins see **Copy API key**. If you are an Editor or Viewer, ask a workspace Admin to copy the key and share it with you through your secret manager. If the workspace has no key yet, an Admin can open Tide-1 or Tide-RCA to create it.
 
 The key is a Bearer token for your workspace's memory bank. It can also change memory and policies, so keep it in your backend. It expires after 90 days. See [API keys](/docs/api-keys#tide-1-keys) for copying and replacement.
 
 ## Make your first call
 
-This example asks Tide-1 for the most likely cause of an incident. The logs go in `context`. The candidate causes go in `choices`. Tide-1 picks one of the choices.
+This example asks Tide-1 for the most likely cause of an incident. The logs go in `context`. The candidate causes go in `choices`. Tide-1 picks one of the choices. For a ranking that cites individual log, metric or trace entries, follow the [Tide-RCA quickstart](/docs/tide-rca).
 
 Set the key you copied:
 
@@ -272,7 +272,7 @@ The Bash examples use `uuidgen`. Set the production API URL and the key copied f
 
 ```bash
 export RT_API='https://agent-evalserver-production.up.railway.app'
-export RT_BANK_KEY='<Connection key copied from Tide-1>'
+export RT_BANK_KEY='<workspace Tide-1 and Tide-RCA key>'
 ```
 
 For staging, use `https://agent-evalserver-staging.up.railway.app` with its staging bank key. Keep the app, API and credentials in the same environment.
