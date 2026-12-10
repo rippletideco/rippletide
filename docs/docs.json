@@ -29,7 +29,14 @@
             "group": "Getting started",
             "pages": [
               "index",
-              "docs/decision-api",
+              {
+                "group": "Tide-1",
+                "root": "docs/decision-api",
+                "expanded": true,
+                "pages": [
+                  "docs/tide-rca"
+                ]
+              },
               "docs/quickstart"
             ]
           },
@@ -68,10 +75,6 @@
             ]
           }
         ]
-      },
-      {
-        "tab": "Tide-RCA",
-        "pages": ["docs/tide-rca", "docs/tide-rca-api"]
       },
       {
         "tab": "Reference",
