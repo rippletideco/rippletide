@@ -1,13 +1,46 @@
 ---
 title: "Tide-RCA quickstart"
-description: "Compare two possible causes of a checkout timeout and follow the recommendation back to the evidence."
+sidebarTitle: "Tide-RCA"
+description: "Copy a prompt into your coding agent to integrate incident cause ranking, explanations and evidence citations."
 ---
 
 Tide-RCA ranks the causes you propose for an incident using the logs, metrics and traces you send. Each cause gets a relative score, an explanation and, where the evidence supports it, citations to individual entries.
 
-In this example, checkout requests timed out at 12:04 UTC. A database connection pool running out of connections and a payment gateway timing out could both explain the symptom.
+Your agent collects evidence and proposes two to five suspected causes. Tide-RCA compares those causes against the supplied evidence; your agent uses the ranking and limitations to decide what to investigate next.
 
-To try a case in the browser, open [Tide-RCA](https://app.rippletide.com/rca), choose **Checkout latency**, then select **Rank causes**. Sign in when prompted. To run your own analysis from a backend, follow the steps below.
+## Integrate into your agent
+
+Copy this prompt into your coding agent with your project open. It will use your project's language and existing tool conventions. You'll need a workspace API key to run the integration; get it in the [manual setup](#test-the-api-manually) below and provide it through your backend environment or secret manager, not the chat.
+
+```text wrap
+Integrate Tide-RCA into this project's existing agent.
+
+Read https://docs.rippletide.com/docs/tide-rca-api.md for the complete API contract and https://docs.rippletide.com/docs/tide-rca.md for the synthetic checkout test case.
+
+Inspect the project and follow its language, backend configuration and agent tool conventions. Implement and register a backend tool that accepts an incident description, 2–5 suspected causes, and logs, metrics or traces. Connect it to the agent's investigation flow after evidence collection and cause generation, so the agent can invoke it and use the result.
+
+Call POST https://agent-evalserver-production.up.railway.app/v1/rca with Authorization: Bearer <RT_BANK_KEY>, Content-Type: application/json and X-Tide-RCA-Version: 1. Read RT_BANK_KEY from the backend environment or secret manager. Never hardcode, log or expose the key to the model or browser. Add a placeholder to the project's configuration example if appropriate.
+
+Validate inputs against the API reference, include at least one evidence entry, and redact credentials and sensitive values before sending telemetry. Send only the documented request fields. Preserve the order of the submitted evidence entries to resolve citations.
+
+Return selected_cause, ranking, explanations, limitations and citations to the agent. Resolve references through documents using zero-based doc_index and one-based inclusive line_start/line_end. Scores express relative preference among the supplied causes, not proof of a root cause; a cause is selected even when evidence is weak. Keep those limitations visible in the agent's answer.
+
+Use a bounded request timeout and handle the documented HTTP errors. Honor Retry-After on 429, bound retries for transient failures, and surface actionable errors rather than inventing a result. Each retry starts a new analysis and may change the scores. The API does not save an investigation in the web app; retain the response and evidence mapping in the project's existing storage if needed.
+
+Test the tool wiring, response parsing, citation mapping and error handling using the project's test conventions. When RT_BANK_KEY is available, run the synthetic checkout example through the integrated tool and verify that the agent can consume the ranking and explain its evidence and limitations. Do not assert exact scores. If the key is missing, finish the implementation and clearly report that live verification is pending.
+
+Explain what changed, how to configure and invoke the tool, and which checks passed.
+```
+
+The integration is ready when your agent can call the tool and return a ranking with explanations, evidence citations and limitations. A successful standalone API call only verifies the API connection.
+
+## Try a case in the browser
+
+Open [Tide-RCA](https://app.rippletide.com/rca), choose **Checkout latency**, then select **Rank causes**. Sign in when prompted. This browser sample is separate from the two-cause API example below.
+
+## Test the API manually
+
+In this example, checkout requests timed out at 12:04 UTC. A database connection pool running out of connections and a payment gateway timing out could both explain the symptom.
 
 <Steps>
   <Step title="Get your workspace key">
@@ -17,6 +50,7 @@ To try a case in the browser, open [Tide-RCA](https://app.rippletide.com/rca), c
 
     ```bash
     read -rs RT_BANK_KEY
+    export RT_BANK_KEY
     ```
 
     Store the key in your backend's secret manager. It also grants access to your workspace's Tide-1 memory and policies.
