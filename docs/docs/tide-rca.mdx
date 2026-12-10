@@ -34,11 +34,34 @@ Run the project's relevant checks, then invoke the registered tool with the synt
 Summarize what changed, how to invoke the integrated tool, the observed test result and any remaining blocker. Once the key is configured, carry the work through implementation and verification.
 ```
 
-## 3. Check your first result
+<Accordion title="Example used by your agent">
 
-Your coding agent should report where the tool is registered, confirm a real API call through that tool, and explain the ranking with citations and limitations. If live verification is blocked, it should say so. API calls do not create saved investigations in the web app.
+**Synthetic checkout incident**
 
-On HTTP 200, read `selected_cause`, then look at the first item in `ranking`. This excerpt comes from a test run with the [checkout test data](#checkout-test-data) below. It shows both scores and one citation from the winning cause.
+Your agent uses this synthetic request to verify the integration. Checkout requests timed out at 12:04 UTC; database connection pool exhaustion and a payment gateway timeout are the two proposed causes.
+
+The version header selects the supplied-cause ranking format.
+
+```bash
+curl -sS --fail-with-body 'https://agent-evalserver-production.up.railway.app/v1/rca' \
+  -H "Authorization: Bearer ${RT_BANK_KEY:?Set RT_BANK_KEY first}" \
+  -H 'Content-Type: application/json' \
+  -H 'X-Tide-RCA-Version: 1' \
+  -d '{
+    "incident": "Checkout requests timed out at 12:04 UTC.",
+    "causes": ["Database connection pool exhausted", "Payment gateway timeout"],
+    "logs": [
+      "12:04:01 checkout: timed out acquiring a database connection",
+      "12:04:02 payments: gateway health check returned 200 in 180 ms"
+    ],
+    "metrics": [{"name": "db.pool.waiting", "value": 57, "unit": "connections"}],
+    "traces": [{"trace_id": "checkout-42", "span": "db.acquire", "status": "error", "duration_ms": 30000}]
+  }'
+```
+
+**Example response**
+
+On HTTP 200, read `selected_cause`, then look at the first item in `ranking`. This excerpt comes from a test run with the checkout test data above. It shows both scores and one citation from the winning cause.
 
 ```json
 {
@@ -64,31 +87,10 @@ On HTTP 200, read `selected_cause`, then look at the first item in `ranking`. Th
 
 Here, `documents[0]` is `logs.jsonl`, and line 1 is the first string in `logs`. The waiting connections and the slow `db.acquire` span give you two more signals to check. A successful gateway health check alone cannot rule out a timeout on a particular payment request.
 
-The score of `0.9` expresses the model's preference between these two causes. The response also flags a gap: the evidence includes waiting connections but omits pool capacity and utilization. Check those measurements at 12:04 before concluding that the pool was exhausted.
+The score of `0.9` expresses the model's preference between these two causes. The response also flags a gap: the evidence includes waiting connections but omits pool capacity and utilization. Those measurements at 12:04 would be needed before concluding that the pool was exhausted.
 
-## Checkout test data
+Your coding agent should report where the tool is registered, confirm a real API call through that tool, and explain the ranking with citations and limitations. If live verification is blocked, it should say so. API calls do not create saved investigations in the web app.
 
-The prompt uses this synthetic request. Checkout requests timed out at 12:04 UTC; database connection pool exhaustion and a payment gateway timeout are the two proposed causes. You can also run it yourself in a terminal where `RT_BANK_KEY` is set.
-
-The version header selects the supplied-cause ranking format.
-
-```bash
-curl -sS --fail-with-body 'https://agent-evalserver-production.up.railway.app/v1/rca' \
-  -H "Authorization: Bearer ${RT_BANK_KEY:?Set RT_BANK_KEY first}" \
-  -H 'Content-Type: application/json' \
-  -H 'X-Tide-RCA-Version: 1' \
-  -d '{
-    "incident": "Checkout requests timed out at 12:04 UTC.",
-    "causes": ["Database connection pool exhausted", "Payment gateway timeout"],
-    "logs": [
-      "12:04:01 checkout: timed out acquiring a database connection",
-      "12:04:02 payments: gateway health check returned 200 in 180 ms"
-    ],
-    "metrics": [{"name": "db.pool.waiting", "value": 57, "unit": "connections"}],
-    "traces": [{"trace_id": "checkout-42", "span": "db.acquire", "status": "error", "duration_ms": 30000}]
-  }'
-```
+</Accordion>
 
 For field limits, citation indexing, data handling and retry behavior, see the [Tide-RCA API reference](/docs/tide-rca-api).
-
-To explore a separate sample in the browser, open [Tide-RCA](https://app.rippletide.com/rca), choose **Checkout latency**, then select **Rank causes**. Sign in when prompted.
