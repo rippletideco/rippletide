@@ -1,109 +1,111 @@
 ---
 title: "Tide-RCA quickstart"
 sidebarTitle: "Tide-RCA"
-description: "Copy a prompt into your coding agent to integrate incident cause ranking, explanations and evidence citations."
+description: "Get your API key, copy a test prompt into your coding agent, and check your first cause ranking against the evidence."
 ---
 
-Tide-RCA ranks the causes you propose for an incident using the logs, metrics and traces you send. Each cause gets a relative score, an explanation and, where the evidence supports it, citations to individual entries.
+Try Tide-RCA from your coding agent with a synthetic checkout incident. Get your workspace API key, copy the prompt below, and let your coding agent make the API call and explain the result.
 
-Your agent collects evidence and proposes two to five suspected causes. Tide-RCA compares those causes against the supplied evidence; your agent uses the ranking and limitations to decide what to investigate next.
+Tide-RCA ranks two to five suspected causes against the logs, metrics and traces you send. It returns relative scores, explanations and, where the evidence supports them, citations to individual entries.
 
-## Integrate into your agent
+## 1. Get your API key
 
-Copy this prompt into your coding agent with your project open. It will use your project's language and existing tool conventions. You'll need a workspace API key to run the integration; get it in the [manual setup](#test-the-api-manually) below and provide it through your backend environment or secret manager, not the chat.
+**Already using Tide-1? Use your existing workspace key.** Tide-1 and Tide-RCA share the same key.
 
-```text wrap
-Integrate Tide-RCA into this project's existing agent.
+1. [Sign up or sign in to Rippletide](https://app.rippletide.com/login).
+2. Open [Tide-RCA](https://app.rippletide.com/rca) in your workspace. A workspace Admin's first visit creates the shared key.
+3. Open [Settings → API keys](https://app.rippletide.com/settings#api-keys). Under **Tide-1 and Tide-RCA**, select **Copy API key**.
 
-Read https://docs.rippletide.com/docs/tide-rca-api.md for the complete API contract and https://docs.rippletide.com/docs/tide-rca.md for the synthetic checkout test case.
+If you're an Editor or Viewer in a shared workspace, ask your Admin to make the key available through your team's secret manager.
 
-Inspect the project and follow its language, backend configuration and agent tool conventions. Implement and register a backend tool that accepts an incident description, 2–5 suspected causes, and logs, metrics or traces. Connect it to the agent's investigation flow after evidence collection and cause generation, so the agent can invoke it and use the result.
+Make `RT_BANK_KEY` available to the commands your coding agent runs. For a terminal-based coding agent, run this in Bash or Zsh, paste the key and press Enter. The input stays hidden:
 
-Call POST https://agent-evalserver-production.up.railway.app/v1/rca with Authorization: Bearer <RT_BANK_KEY>, Content-Type: application/json and X-Tide-RCA-Version: 1. Read RT_BANK_KEY from the backend environment or secret manager. Never hardcode, log or expose the key to the model or browser. Add a placeholder to the project's configuration example if appropriate.
-
-Validate inputs against the API reference, include at least one evidence entry, and redact credentials and sensitive values before sending telemetry. Send only the documented request fields. Preserve the order of the submitted evidence entries to resolve citations.
-
-Return selected_cause, ranking, explanations, limitations and citations to the agent. Resolve references through documents using zero-based doc_index and one-based inclusive line_start/line_end. Scores express relative preference among the supplied causes, not proof of a root cause; a cause is selected even when evidence is weak. Keep those limitations visible in the agent's answer.
-
-Use a bounded request timeout and handle the documented HTTP errors. Honor Retry-After on 429, bound retries for transient failures, and surface actionable errors rather than inventing a result. Each retry starts a new analysis and may change the scores. The API does not save an investigation in the web app; retain the response and evidence mapping in the project's existing storage if needed.
-
-Test the tool wiring, response parsing, citation mapping and error handling using the project's test conventions. When RT_BANK_KEY is available, run the synthetic checkout example through the integrated tool and verify that the agent can consume the ranking and explain its evidence and limitations. Do not assert exact scores. If the key is missing, finish the implementation and clearly report that live verification is pending.
-
-Explain what changed, how to configure and invoke the tool, and which checks passed.
+```bash
+read -rs RT_BANK_KEY
+export RT_BANK_KEY
 ```
 
-The integration is ready when your agent can call the tool and return a ranking with explanations, evidence citations and limitations. A successful standalone API call only verifies the API connection.
+**Start your coding agent from that same terminal after setting the key.** An agent that is already running will not inherit a variable exported in another terminal. If your project uses an environment file or secret manager instead, configure `RT_BANK_KEY` there yourself and have the test load it through the project's existing backend configuration.
 
-## Try a case in the browser
+Keep the key out of chat, source control and browser code. It also grants access to your workspace's Tide-1 memory and policies.
 
-Open [Tide-RCA](https://app.rippletide.com/rca), choose **Checkout latency**, then select **Rank causes**. Sign in when prompted. This browser sample is separate from the two-cause API example below.
+## 2. Copy into your coding agent
 
-## Test the API manually
+Open your project and copy this prompt. It tests the API with synthetic data before changing your application.
 
-In this example, checkout requests timed out at 12:04 UTC. A database connection pool running out of connections and a payment gateway timing out could both explain the symptom.
+```text wrap
+Test Tide-RCA from this project using its HTTP API.
 
-<Steps>
-  <Step title="Get your workspace key">
-    Sign in and open [Tide-RCA](https://app.rippletide.com/rca) in your workspace. A workspace Admin's first visit creates the key shared with Tide-1. If you're an Editor or Viewer, ask your Admin to make the key available through your team's secret manager.
+Read https://docs.rippletide.com/docs/tide-rca-api.md for the API contract and use the synthetic checkout request under "Checkout test data" at https://docs.rippletide.com/docs/tide-rca.md.
 
-    As an Admin, open [Settings → API keys](https://app.rippletide.com/settings#api-keys). Under **Tide-1 and Tide-RCA**, select **Copy API key**. In Bash or Zsh, run the following command, paste the key and press Enter. The input stays hidden.
+Check that RT_BANK_KEY is available in the backend execution environment without printing its value. Use the project's existing environment loader if needed. If the key is missing, pause and explain how I can configure it for the process running the test. Do not ask me to paste it into chat or read its value into model context.
 
-    ```bash
-    read -rs RT_BANK_KEY
-    export RT_BANK_KEY
-    ```
+Send the synthetic request to POST https://agent-evalserver-production.up.railway.app/v1/rca with Authorization: Bearer <RT_BANK_KEY>, Content-Type: application/json and X-Tide-RCA-Version: 1. Use a bounded timeout. Keep credentials out of commands shown to me, logs and saved output. If the request fails, report the HTTP status and the documented next step; honor Retry-After on 429 and do not retry indefinitely.
 
-    Store the key in your backend's secret manager. It also grants access to your workspace's Tide-1 memory and policies.
-  </Step>
-  <Step title="Send the checkout incident">
-    Run this command in your terminal. The data is synthetic. The version header selects the supplied-cause ranking format.
+On success, verify that the ranking contains both supplied causes, then show selected_cause, the ranking and the response's limitations. Resolve the explanation references back to the submitted evidence: documents uses zero-based doc_index; line_start and line_end are one-based and inclusive, with one line per original array entry. Explain what supports the leading cause and what is still uncertain. Scores are relative preferences among these causes, not proof of a root cause; do not require exact scores.
 
-    ```bash
-    curl -sS --fail-with-body 'https://agent-evalserver-production.up.railway.app/v1/rca' \
-      -H "Authorization: Bearer ${RT_BANK_KEY:?Set RT_BANK_KEY first}" \
-      -H 'Content-Type: application/json' \
-      -H 'X-Tide-RCA-Version: 1' \
-      -d '{
-        "incident": "Checkout requests timed out at 12:04 UTC.",
-        "causes": ["Database connection pool exhausted", "Payment gateway timeout"],
-        "logs": [
-          "12:04:01 checkout: timed out acquiring a database connection",
-          "12:04:02 payments: gateway health check returned 200 in 180 ms"
-        ],
-        "metrics": [{"name": "db.pool.waiting", "value": 57, "unit": "connections"}],
-        "traces": [{"trace_id": "checkout-42", "span": "db.acquire", "status": "error", "duration_ms": 30000}]
-      }'
-    ```
-  </Step>
-  <Step title="Check the evidence for the leading cause">
-    On HTTP 200, read `selected_cause`, then look at the first item in `ranking`. This excerpt comes from a test run with the data above. It shows both scores and one citation from the winning cause.
+Keep application code unchanged for this first test. Use a temporary test script if needed. Report whether a real authenticated request succeeded, which citations you checked, and any remaining blockers. Do not present a simulated response as a successful API test.
+```
 
-    ```json
+## 3. Check your first result
+
+Your coding agent should confirm a real HTTP `200` response, show both supplied causes in the ranking, and connect cited explanations to the evidence you sent. A missing key or an error response means the test has not succeeded yet. This API call does not create a saved investigation in the web app.
+
+On HTTP 200, read `selected_cause`, then look at the first item in `ranking`. This excerpt comes from a test run with the [checkout test data](#checkout-test-data) below. It shows both scores and one citation from the winning cause.
+
+```json
+{
+  "selected_cause": "Database connection pool exhausted",
+  "documents": ["logs.jsonl", "metrics.jsonl", "traces.jsonl"],
+  "ranking": [
     {
-      "selected_cause": "Database connection pool exhausted",
-      "documents": ["logs.jsonl", "metrics.jsonl", "traces.jsonl"],
-      "ranking": [
-        {
-          "hypothesis_key": "hypothesis_1",
-          "relative_confidence": 0.9,
-          "explanation": [{
-            "text": "At 12:04:01, checkout reported a database connection acquisition timeout, directly locating an observed failure on the database acquisition path.",
-            "references": [{"doc_index": 0, "line_start": 1, "line_end": 1}]
-          }]
-        },
-        {
-          "hypothesis_key": "hypothesis_2",
-          "cause": "Payment gateway timeout",
-          "relative_confidence": 0.1
-        }
-      ]
+      "hypothesis_key": "hypothesis_1",
+      "relative_confidence": 0.9,
+      "explanation": [{
+        "text": "At 12:04:01, checkout reported a database connection acquisition timeout, directly locating an observed failure on the database acquisition path.",
+        "references": [{"doc_index": 0, "line_start": 1, "line_end": 1}]
+      }]
+    },
+    {
+      "hypothesis_key": "hypothesis_2",
+      "cause": "Payment gateway timeout",
+      "relative_confidence": 0.1
     }
-    ```
+  ]
+}
+```
 
-    Here, `documents[0]` is `logs.jsonl`, and line 1 is the first string in `logs`. The waiting connections and the slow `db.acquire` span give you two more signals to check. A successful gateway health check alone cannot rule out a timeout on a particular payment request.
+Here, `documents[0]` is `logs.jsonl`, and line 1 is the first string in `logs`. The waiting connections and the slow `db.acquire` span give you two more signals to check. A successful gateway health check alone cannot rule out a timeout on a particular payment request.
 
-    The score of `0.9` expresses the model's preference between these two causes. The response also flags a gap: the evidence includes waiting connections but omits pool capacity and utilization. Check those measurements at 12:04 before concluding that the pool was exhausted.
-  </Step>
-</Steps>
+The score of `0.9` expresses the model's preference between these two causes. The response also flags a gap: the evidence includes waiting connections but omits pool capacity and utilization. Check those measurements at 12:04 before concluding that the pool was exhausted.
 
-For field limits, citation indexing and retry behavior, see the [Tide-RCA API reference](/docs/tide-rca-api).
+## Checkout test data
+
+The prompt uses this synthetic request. Checkout requests timed out at 12:04 UTC; database connection pool exhaustion and a payment gateway timeout are the two proposed causes. You can also run it yourself in a terminal where `RT_BANK_KEY` is set.
+
+The version header selects the supplied-cause ranking format.
+
+```bash
+curl -sS --fail-with-body 'https://agent-evalserver-production.up.railway.app/v1/rca' \
+  -H "Authorization: Bearer ${RT_BANK_KEY:?Set RT_BANK_KEY first}" \
+  -H 'Content-Type: application/json' \
+  -H 'X-Tide-RCA-Version: 1' \
+  -d '{
+    "incident": "Checkout requests timed out at 12:04 UTC.",
+    "causes": ["Database connection pool exhausted", "Payment gateway timeout"],
+    "logs": [
+      "12:04:01 checkout: timed out acquiring a database connection",
+      "12:04:02 payments: gateway health check returned 200 in 180 ms"
+    ],
+    "metrics": [{"name": "db.pool.waiting", "value": 57, "unit": "connections"}],
+    "traces": [{"trace_id": "checkout-42", "span": "db.acquire", "status": "error", "duration_ms": 30000}]
+  }'
+```
+
+## Integrate after the test
+
+Once the test succeeds, ask your coding agent to turn the tested API call into a backend tool using your project's existing conventions. Your agent collects evidence and proposes two to five causes; Tide-RCA ranks them. Keep explanations, citation mappings and limitations available to the agent when it uses the result.
+
+For field limits, citation indexing, data handling and retry behavior, see the [Tide-RCA API reference](/docs/tide-rca-api).
+
+To explore a separate sample in the browser, open [Tide-RCA](https://app.rippletide.com/rca), choose **Checkout latency**, then select **Rank causes**. Sign in when prompted.
