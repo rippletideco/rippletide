@@ -34,8 +34,7 @@
                 "root": "docs/decision-api",
                 "expanded": true,
                 "pages": [
-                  "docs/tide-rca",
-                  "docs/tide-rca-api"
+                  "docs/tide-rca"
                 ]
               },
               "docs/quickstart"
