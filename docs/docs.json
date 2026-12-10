@@ -70,6 +70,10 @@
         ]
       },
       {
+        "tab": "Tide-RCA",
+        "pages": ["docs/tide-rca", "docs/tide-rca-api"]
+      },
+      {
         "tab": "Reference",
         "groups": [
           {

@@ -1,0 +1,75 @@
+---
+title: "Tide-RCA quickstart"
+description: "Compare two possible causes of a checkout timeout and follow the recommendation back to the evidence."
+---
+
+Tide-RCA ranks the causes you propose for an incident using the logs, metrics and traces you send. Each cause gets a relative score, an explanation and, where the evidence supports it, citations to individual entries.
+
+In this example, checkout requests timed out at 12:04 UTC. A database connection pool running out of connections and a payment gateway timing out could both explain the symptom.
+
+To try a case in the browser, open [Tide-RCA](https://app.rippletide.com/rca), choose **Checkout latency**, then select **Rank causes**. Sign in when prompted. To run your own analysis from a backend, follow the steps below.
+
+<Steps>
+  <Step title="Get your workspace key">
+    Sign in and open [Tide-RCA](https://app.rippletide.com/rca) in your workspace. A workspace Admin's first visit creates the key shared with Tide-1. If you're an Editor or Viewer, ask your Admin to make the key available through your team's secret manager.
+
+    As an Admin, open [Settings → API keys](https://app.rippletide.com/settings#api-keys). Under **Tide-1 and Tide-RCA**, select **Copy API key**. In Bash or Zsh, run the following command, paste the key and press Enter. The input stays hidden.
+
+    ```bash
+    read -rs RT_BANK_KEY
+    ```
+
+    Store the key in your backend's secret manager. It also grants access to your workspace's Tide-1 memory and policies.
+  </Step>
+  <Step title="Send the checkout incident">
+    Run this command in your terminal. The data is synthetic. The version header selects the supplied-cause ranking format.
+
+    ```bash
+    curl -sS --fail-with-body 'https://agent-evalserver-production.up.railway.app/v1/rca' \
+      -H "Authorization: Bearer ${RT_BANK_KEY:?Set RT_BANK_KEY first}" \
+      -H 'Content-Type: application/json' \
+      -H 'X-Tide-RCA-Version: 1' \
+      -d '{
+        "incident": "Checkout requests timed out at 12:04 UTC.",
+        "causes": ["Database connection pool exhausted", "Payment gateway timeout"],
+        "logs": [
+          "12:04:01 checkout: timed out acquiring a database connection",
+          "12:04:02 payments: gateway health check returned 200 in 180 ms"
+        ],
+        "metrics": [{"name": "db.pool.waiting", "value": 57, "unit": "connections"}],
+        "traces": [{"trace_id": "checkout-42", "span": "db.acquire", "status": "error", "duration_ms": 30000}]
+      }'
+    ```
+  </Step>
+  <Step title="Check the evidence for the leading cause">
+    On HTTP 200, read `selected_cause`, then look at the first item in `ranking`. This excerpt comes from a test run with the data above. It shows both scores and one citation from the winning cause.
+
+    ```json
+    {
+      "selected_cause": "Database connection pool exhausted",
+      "documents": ["logs.jsonl", "metrics.jsonl", "traces.jsonl"],
+      "ranking": [
+        {
+          "hypothesis_key": "hypothesis_1",
+          "relative_confidence": 0.9,
+          "explanation": [{
+            "text": "At 12:04:01, checkout reported a database connection acquisition timeout, directly locating an observed failure on the database acquisition path.",
+            "references": [{"doc_index": 0, "line_start": 1, "line_end": 1}]
+          }]
+        },
+        {
+          "hypothesis_key": "hypothesis_2",
+          "cause": "Payment gateway timeout",
+          "relative_confidence": 0.1
+        }
+      ]
+    }
+    ```
+
+    Here, `documents[0]` is `logs.jsonl`, and line 1 is the first string in `logs`. The waiting connections and the slow `db.acquire` span give you two more signals to check. A successful gateway health check alone cannot rule out a timeout on a particular payment request.
+
+    The score of `0.9` expresses the model's preference between these two causes. The response also flags a gap: the evidence includes waiting connections but omits pool capacity and utilization. Check those measurements at 12:04 before concluding that the pool was exhausted.
+  </Step>
+</Steps>
+
+For field limits, citation indexing and retry behavior, see the [Tide-RCA API reference](/docs/tide-rca-api).
