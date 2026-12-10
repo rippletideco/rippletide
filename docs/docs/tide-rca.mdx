@@ -12,33 +12,16 @@ Tide-RCA ranks two to five suspected causes against the logs, metrics and traces
 
 [**Get your API key →**](https://app.rippletide.com/settings#api-keys)
 
-Sign in or create an account, then select **Copy API key** under **Tide-1 and Tide-RCA**. Already using Tide-1? Reuse your existing workspace key.
-
-<Accordion title="No Tide key yet?">
-  Follow **Open Tide-1 to set it up** on the API keys page, then return to copy your key. Setup and copying require a workspace Admin. If you're an Editor or Viewer, ask your Admin to share the key through your team's secret manager.
-</Accordion>
-
-Make `RT_BANK_KEY` available to the commands your coding agent runs. For a terminal-based coding agent, run this in Bash or Zsh, paste the key and press Enter. The input stays hidden:
-
-```bash
-read -rs RT_BANK_KEY
-export RT_BANK_KEY
-```
-
-**Start your coding agent from that same terminal after setting the key.** An agent that is already running will not inherit a variable exported in another terminal. If your project uses an environment file or secret manager instead, configure `RT_BANK_KEY` there yourself and have the test load it through the project's existing backend configuration.
-
-Keep the key out of chat, source control and browser code. It also grants access to your workspace's Tide-1 memory and policies.
-
 ## 2. Copy into your coding agent
 
-Open your project and copy this prompt. It tests the API with synthetic data before changing your application.
+Open your project and copy this prompt. Your coding agent will guide you through configuring the key privately, then test the API with synthetic data.
 
 ```text wrap
 Test Tide-RCA from this project using its HTTP API.
 
 Read https://docs.rippletide.com/docs/tide-rca-api.md for the API contract and use the synthetic checkout request under "Checkout test data" at https://docs.rippletide.com/docs/tide-rca.md.
 
-Check that RT_BANK_KEY is available in the backend execution environment without printing its value. Use the project's existing environment loader if needed. If the key is missing, pause and explain how I can configure it for the process running the test. Do not ask me to paste it into chat or read its value into model context.
+Check that RT_BANK_KEY is available in the backend execution environment without printing its value. Use the project's existing environment loader if needed. If the key is missing, guide me through configuring it privately for the process running the test, then wait until it is available. An already-running agent will not inherit a variable exported in another terminal. An existing Tide-1 workspace key also works. Do not ask me to paste it into chat or read its value into model context.
 
 Send the synthetic request to POST https://agent-evalserver-production.up.railway.app/v1/rca with Authorization: Bearer <RT_BANK_KEY>, Content-Type: application/json and X-Tide-RCA-Version: 1. Use a bounded timeout. Keep credentials out of commands shown to me, logs and saved output. If the request fails, report the HTTP status and the documented next step; honor Retry-After on 429 and do not retry indefinitely.
 
